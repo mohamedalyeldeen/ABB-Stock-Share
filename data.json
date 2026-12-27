@@ -8,34 +8,30 @@
                      "contributionCurrency":  "EGP",
                      "manualPrice":  null,
                      "manualFx":  null,
-                     "showAllPartners":  true,
-                     "adminHash":  "3b49fbf0e6f085c62859566f601601338f430494d505cc42ac4646c844b7239b"
+                     "showAllPartners":  false,
+                     "authApi":  ""
                  },
     "partners":  [
                      {
                          "id":  "heba",
-                         "name":  "Heba Wahba",
-                         "codeHash":  "70b920e4a4b5c071d570fefb9fff19eb09323a9f52b982b313b175e185535fee"
+                         "name":  "Heba Wahba"
                      },
                      {
                          "id":  "eman",
-                         "name":  "Eman Wahba",
-                         "codeHash":  "a34384b897b7b64e8fb525fa0b3758d6f612be8f649c933bb1ac31a09cbcaae9"
+                         "name":  "Eman Wahba"
                      },
                      {
                          "id":  "enas",
-                         "name":  "Enas Wahba",
-                         "codeHash":  "71629f8f487b4069ecd37f9fe81b603bf3a08864ca1d9d0fe400609a3458bf70"
+                         "name":  "Enas Wahba"
                      },
                      {
                          "id":  "doaa",
                          "name":  "Doaa Wahba",
-                         "codeHash":  "cc1c8223638bcd3f75b7a9ea39f01ce100e15506a19f3cfa671895ed39056421"
+                         "seesAll":  true
                      },
                      {
                          "id":  "reham",
-                         "name":  "Reham Wahba",
-                         "codeHash":  "949aa8f9e6aa1bfa6c9768dfa2246aab202d76c00fcc283dc753f9f3f299b3bb"
+                         "name":  "Reham Wahba"
                      }
                  ],
     "months":  [

@@ -31,6 +31,7 @@
       <div style="display:flex;gap:8px;align-items:center">
         <select id="partnerPick" class="hidden" aria-label="اختار مشترك"></select>
         <button id="refreshBtn" title="تحديث السعر">تحديث</button>
+        <button id="pwBtn">تغيير الباسورد</button>
         <button id="logoutBtn">خروج</button>
       </div>
     </header>
@@ -80,15 +81,56 @@
   </section>
 </div>
 
+<dialog id="pwDialog" class="card" style="max-width:380px;width:92vw">
+  <h2>تغيير الباسورد</h2>
+  <form id="pwForm" class="pwform">
+    <label>الباسورد الحالي<input id="pwCur" type="password" autocomplete="current-password" required></label>
+    <label>الباسورد الجديد (6 حروف/أرقام على الأقل)<input id="pwNew" type="password" autocomplete="new-password" minlength="6" required></label>
+    <label>اكتب الباسورد الجديد تاني<input id="pwNew2" type="password" autocomplete="new-password" minlength="6" required></label>
+    <div id="pwErr" class="err"></div>
+    <div id="pwOk" class="up" style="min-height:1.2em"></div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="primary" id="pwSave" type="submit">حفظ</button>
+      <button type="button" id="pwCancel">إلغاء</button>
+    </div>
+  </form>
+</dialog>
+
 <script src="common.js"></script>
 <script>
 'use strict';
-let DATA, PRICE, ME = null, IS_ADMIN = false;
+let DATA, PRICE, AUTH, ME = null, IS_ADMIN = false;
 const $ = id => document.getElementById(id);
 
 async function loadAll() {
   DATA = await loadJson('data.json');
   try { PRICE = await loadJson('price.json'); } catch { PRICE = null; }
+  try { AUTH = await loadJson('auth.json'); }
+  catch { // older layout: hashes inside data.json
+    AUTH = { admin: DATA.settings.adminHash, partners: Object.fromEntries(DATA.partners.map(p => [p.id, p.codeHash])) };
+  }
+}
+
+// A code changed a moment ago works on this device until the site picks up the new auth.json.
+function pendingChange() {
+  try {
+    const p = JSON.parse(localStorage.getItem('abbPending') || 'null');
+    if (p && Date.now() - p.at < 30 * 60 * 1000) return p;
+  } catch {}
+  localStorage.removeItem('abbPending');
+  return null;
+}
+function whoIs(h) {
+  const p = pendingChange();
+  if (p) {
+    const live = p.who === 'admin' ? AUTH.admin : AUTH.partners[p.who];
+    if (live === p.newHash) localStorage.removeItem('abbPending'); // site caught up
+    else if (h === p.newHash) return p.who;
+    else if (h === p.oldHash) return null; // the old code no longer counts
+  }
+  if (AUTH.admin && h === AUTH.admin) return 'admin';
+  for (const [id, ph] of Object.entries(AUTH.partners || {})) if (ph && ph === h) return id;
+  return null;
 }
 
 async function tryLogin(code, remember) {
@@ -96,15 +138,39 @@ async function tryLogin(code, remember) {
   return loginWithHash(h, remember);
 }
 function loginWithHash(h, remember) {
-  if (DATA.settings.adminHash && h === DATA.settings.adminHash) { IS_ADMIN = true; ME = DATA.partners[0] && DATA.partners[0].id; }
+  const who = whoIs(h);
+  if (!who) return false;
+  if (who === 'admin') { IS_ADMIN = true; ME = ME && ME !== 'admin' ? ME : DATA.partners[0] && DATA.partners[0].id; }
   else {
-    const p = DATA.partners.find(p => p.codeHash === h);
-    if (!p) return false;
-    ME = p.id; IS_ADMIN = false;
+    if (!DATA.partners.some(p => p.id === who)) return false;
+    ME = who; IS_ADMIN = false;
   }
   if (remember) localStorage.setItem('abbAuth', h); else sessionStorage.setItem('abbAuth', h);
   render();
   return true;
+}
+
+async function changePassword(e) {
+  e.preventDefault();
+  const err = $('pwErr'), ok = $('pwOk');
+  err.textContent = ''; ok.textContent = '';
+  const cur = $('pwCur').value, nu = $('pwNew').value.trim(), again = $('pwNew2').value.trim();
+  if (nu.length < 6) { err.textContent = 'الباسورد الجديد لازم يكون 6 حروف/أرقام على الأقل.'; return; }
+  if (nu !== again) { err.textContent = 'الباسورد الجديد مش متطابق في الخانتين.'; return; }
+  const btn = $('pwSave'); btn.disabled = true; btn.textContent = 'جاري الحفظ...';
+  try {
+    let j;
+    try { j = await callAuthApi(DATA.settings.authApi, 'change', { code: cur, newCode: nu }); }
+    catch (ex) { err.textContent = ex.message; return; }
+    const oldHash = await hashCode(cur);
+    localStorage.setItem('abbPending', JSON.stringify({ who: j.who, oldHash, newHash: j.newHash, at: Date.now() }));
+    const store = localStorage.getItem('abbAuth') ? localStorage : sessionStorage;
+    store.setItem('abbAuth', j.newHash);
+    ok.textContent = 'تم تغيير الباسورد ✔ — من المرة الجاية ادخل بالباسورد الجديد.';
+    $('pwForm').reset();
+    setTimeout(() => $('pwDialog').close(), 2500);
+  } catch { err.textContent = 'مفيش اتصال، حاول تاني.'; }
+  finally { btn.disabled = false; btn.textContent = 'حفظ'; }
 }
 
 function render() {
@@ -129,7 +195,8 @@ function render() {
   const shareTxt = n => Number.isInteger(n) ? String(n) : num(n, 4);
 
   $('tShares').textContent = shareTxt(me.shares);
-  $('tOwn').textContent = 'ملكيتك ' + pct(me.ownership) + ' من ' + shareTxt(totals.shares) + ' سهم';
+  const seesGroup = IS_ADMIN || s.showAllPartners === true || !!(DATA.partners.find(p => p.id === ME) || {}).seesAll;
+  $('tOwn').textContent = 'ملكيتك ' + pct(me.ownership) + (seesGroup ? ' من ' + shareTxt(totals.shares) + ' سهم' : ' من المحفظة');
   $('tValue').textContent = num(me.value) + ' ' + cur;
   $('tValueSub').textContent = cur !== sc && q.stockPrice ? '= ' + num(me.shares * q.stockPrice) + ' ' + sc : '';
   const pnlEl = $('tPnl');
@@ -169,7 +236,8 @@ function render() {
     </tr>`;
   }).join('') || '<tr><td colspan="5" class="muted">مفيش حركات مسجلة</td></tr>';
 
-  const showGroup = IS_ADMIN || s.showAllPartners !== false;
+  const viewer = DATA.partners.find(p => p.id === ME);
+  const showGroup = IS_ADMIN || s.showAllPartners === true || !!(viewer && viewer.seesAll);
   $('groupCard').classList.toggle('hidden', !showGroup);
   if (showGroup) {
     $('groupRows').innerHTML = partners.map(p => `<tr class="${p.id === ME ? 'me' : ''}">
@@ -271,6 +339,9 @@ $('loginForm').addEventListener('submit', async e => {
   if (!ok) $('loginErr').textContent = 'الكود غلط، جرب تاني.';
 });
 $('logoutBtn').onclick = () => { localStorage.removeItem('abbAuth'); sessionStorage.removeItem('abbAuth'); location.reload(); };
+$('pwBtn').onclick = () => { $('pwErr').textContent = ''; $('pwOk').textContent = ''; $('pwDialog').showModal(); $('pwCur').focus(); };
+$('pwCancel').onclick = () => $('pwDialog').close();
+$('pwForm').addEventListener('submit', changePassword);
 $('refreshBtn').onclick = async () => { await loadAll(); render(); };
 $('partnerPick').onchange = e => { ME = e.target.value; render(); };
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => ME && render());

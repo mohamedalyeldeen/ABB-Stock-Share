@@ -17,6 +17,25 @@ async function sha256(text) {
 }
 const hashCode = code => sha256(SALT + String(code).trim());
 
+// Password service: a Google Apps Script web app (one URL, action in the body, sent as
+// text/plain so the browser makes a simple CORS request) or a Cloudflare Worker (/change, /reset).
+async function callAuthApi(api, action, payload) {
+  api = String(api || '').trim().replace(/\/+$/, '');
+  if (!api) throw new Error('خدمة تغيير الباسورد لسه مش متفعلة — كلّم المدير.');
+  const isGas = /script\.google(usercontent)?\.com/.test(api);
+  let res;
+  try {
+    res = await fetch(isGas ? api : api + '/' + action, {
+      method: 'POST',
+      headers: { 'Content-Type': isGas ? 'text/plain;charset=utf-8' : 'application/json' },
+      body: JSON.stringify({ action, ...payload }),
+    });
+  } catch { throw new Error('مفيش اتصال بخدمة الباسورد، حاول تاني.'); }
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || j.error || !j.ok) throw new Error(j.error || 'حصلت مشكلة (' + res.status + ')');
+  return j;
+}
+
 async function loadJson(path) {
   const res = await fetch(path + '?t=' + Date.now(), { cache: 'no-store' });
   if (!res.ok) throw new Error('تعذر تحميل ' + path);

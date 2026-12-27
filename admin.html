@@ -38,19 +38,19 @@
       <label>عملة الأقساط<input id="sCur" dir="ltr"></label>
       <label>سعر يدوي للسهم (اختياري — يلغي السعر التلقائي)<input id="sManual" type="number" step="any" dir="ltr"></label>
       <label>سعر صرف يدوي (اختياري)<input id="sManualFx" type="number" step="any" dir="ltr"></label>
-      <label>كل مشترك يشوف جدول الباقيين؟<select id="sShowAll"><option value="true">أيوه</option><option value="false">لأ، كل واحد يشوف نفسه بس</option></select></label>
-      <label>كود المدير الجديد (سيبه فاضي لو مش هتغيره)<input id="sAdmin" type="text" dir="ltr" autocomplete="off"></label>
+      <label>جدول "كل المشتركين" يظهر لمين؟<select id="sShowAll"><option value="false">المدير واللي متعلّم عليهم في جدول المشتركين بس</option><option value="true">كل المشتركين</option></select></label>
+      <label>رابط خدمة الباسورد (Google Apps Script)<input id="sAuthApi" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec"></label>
     </div>
   </div>
 
   <div class="card">
     <h2>المشتركين</h2>
     <div class="scroll"><table>
-      <thead><tr><th>المعرّف</th><th>الاسم</th><th>كود دخول جديد</th><th>حالة الكود</th><th></th></tr></thead>
+      <thead><tr><th>المعرّف</th><th>الاسم</th><th>تشوف كل المشتركين</th><th>الباسورد</th><th></th><th></th></tr></thead>
       <tbody id="pRows"></tbody>
     </table></div>
     <div class="actions"><button id="addP">+ مشترك جديد</button></div>
-    <div class="muted" style="margin-top:8px">الكود بيتحفظ مشفّر — لو حد نسي الكود اكتب له كود جديد. مشترك انسحب وعنده أسهم: سيبه في القايمة وامسح أقساطه الجديدة بس.</div>
+    <div class="muted" style="margin-top:8px">كل واحد بيغيّر الباسورد بتاعه بنفسه من الموقع. لو حد نسيه، اضغط "تعيين باسورد" واكتب له واحد جديد (بيتحفظ على طول، من غير رفع ملفات). مشترك جديد: ضيفه، حمّل data.json وارفعه، وبعدين عيّن له باسورد. مشترك انسحب وعنده أسهم: سيبه في القايمة وامسح أقساطه الجديدة بس.</div>
   </div>
 
   <div class="card">
@@ -82,12 +82,26 @@
   <div id="msg" class="muted"></div>
 </div>
 
+<dialog id="rsDialog" class="card" style="max-width:380px;width:92vw">
+  <h2 id="rsTitle">تعيين باسورد</h2>
+  <form id="rsForm" class="pwform">
+    <label>كود المدير<input id="rsAdmin" type="password" autocomplete="current-password" required></label>
+    <label>الباسورد الجديد للمشترك (6 على الأقل)<input id="rsNew" type="text" autocomplete="off" minlength="6" required></label>
+    <div id="rsErr" class="err"></div>
+    <div id="rsOk" class="up" style="min-height:1.2em"></div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="primary" id="rsSave" type="submit">حفظ</button>
+      <button type="button" id="rsCancel">إغلاق</button>
+    </div>
+  </form>
+</dialog>
+
 <script src="common.js"></script>
 <script>
 'use strict';
 let D;
 const $ = id => document.getElementById(id);
-const newCodes = {};
+let AUTH = { partners: {} };
 function esc(t) { return String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 const today = () => new Date().toISOString().slice(0, 10);
 const partnerOptions = sel => D.partners.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
@@ -102,16 +116,18 @@ function renderAll() {
   $('sCur').value = s.contributionCurrency || '';
   $('sManual').value = s.manualPrice || '';
   $('sManualFx').value = s.manualFx || '';
-  $('sShowAll').value = String(s.showAllPartners !== false);
+  $('sShowAll').value = String(s.showAllPartners === true);
+  $('sAuthApi').value = s.authApi || '';
   renderPartners(); renderMonths(); renderExtras(); renderBuys();
 }
 
 function renderPartners() {
   $('pRows').innerHTML = D.partners.map((p, i) => `<tr>
-    <td><input value="${esc(p.id)}" data-i="${i}" data-f="id"></td>
+    <td><input value="${esc(p.id)}" data-i="${i}" data-f="id" ${AUTH.partners[p.id] ? 'disabled title="ليه باسورد — المعرّف مايتغيرش"' : ''}></td>
     <td><input class="wide" value="${esc(p.name)}" data-i="${i}" data-f="name"></td>
-    <td><input value="${esc(newCodes[p.id] || '')}" data-i="${i}" data-f="code" placeholder="كود جديد" autocomplete="off"></td>
-    <td>${newCodes[p.id] ? '<span class="badge">هيتغير</span>' : p.codeHash ? '<span class="badge">موجود</span>' : '<span class="badge down">مفيش كود</span>'}</td>
+    <td style="text-align:center"><input type="checkbox" style="width:auto" data-i="${i}" data-f="seesAll" ${p.seesAll ? 'checked' : ''}></td>
+    <td>${AUTH.partners[p.id] ? '<span class="badge">موجود</span>' : '<span class="badge down">مفيش باسورد</span>'}</td>
+    <td><button class="x" data-setcode="${esc(p.id)}">تعيين باسورد</button></td>
     <td><button class="x" data-del="${i}">حذف</button></td></tr>`).join('');
 }
 
@@ -159,17 +175,16 @@ document.addEventListener('change', e => {
   const t = e.target, f = t.dataset.f;
   if (t.dataset.i != null) {
     const p = D.partners[+t.dataset.i];
-    if (f === 'code') { if (t.value.trim()) newCodes[p.id] = t.value.trim(); else delete newCodes[p.id]; renderPartners(); }
-    else if (f === 'id') {
+    if (f === 'id') {
       const old = p.id, nu = t.value.trim();
       if (!nu || D.partners.some(x => x !== p && x.id === nu)) { alert('المعرّف لازم يكون مميز'); t.value = old; return; }
       p.id = nu;
       for (const m of D.months) if (old in m.contributions) { m.contributions[nu] = m.contributions[old]; delete m.contributions[old]; }
       for (const b of D.purchases) if (old in b.shares) { b.shares[nu] = b.shares[old]; delete b.shares[old]; }
       for (const x of D.extras) if (x.partner === old) x.partner = nu;
-      if (newCodes[old]) { newCodes[nu] = newCodes[old]; delete newCodes[old]; }
       renderAll();
-    } else { p[f] = t.value; renderMonths(); renderExtras(); renderBuys(); }
+    } else if (f === 'seesAll') { if (t.checked) p.seesAll = true; else delete p.seesAll; }
+    else { p[f] = t.value; renderMonths(); renderExtras(); renderBuys(); }
   } else if (t.dataset.m != null) {
     const m = D.months[+t.dataset.m];
     if (t.dataset.p) { if (t.value === '') delete m.contributions[t.dataset.p]; else m.contributions[t.dataset.p] = Number(t.value); renderFoot(); }
@@ -202,7 +217,7 @@ document.addEventListener('click', e => {
 
 $('addP').onclick = () => {
   let n = D.partners.length + 1; while (D.partners.some(p => p.id === 'p' + n)) n++;
-  D.partners.push({ id: 'p' + n, name: 'مشترك ' + n, codeHash: '' });
+  D.partners.push({ id: 'p' + n, name: 'مشترك ' + n });
   renderAll();
 };
 $('addM').onclick = () => {
@@ -240,26 +255,50 @@ $('saveBtn').onclick = async () => {
   s.manualPrice = $('sManual').value ? Number($('sManual').value) : null;
   s.manualFx = $('sManualFx').value ? Number($('sManualFx').value) : null;
   s.showAllPartners = $('sShowAll').value === 'true';
-  const short = Object.values(newCodes).concat($('sAdmin').value.trim() ? [$('sAdmin').value.trim()] : []).filter(c => c.length < 8);
-  if (short.length && !confirm('في أكواد أقل من 8 حروف/أرقام — سهل تتخمن. تكمل برضه؟')) return;
-  if ($('sAdmin').value.trim()) s.adminHash = await hashCode($('sAdmin').value);
-  for (const p of D.partners) if (newCodes[p.id]) p.codeHash = await hashCode(newCodes[p.id]);
-  const missing = D.partners.filter(p => !p.codeHash).map(p => p.name);
-  if (missing.length && !confirm('المشتركين دول ملهمش كود دخول: ' + missing.join('، ') + '\nتكمل؟')) return;
+  s.authApi = $('sAuthApi').value.trim().replace(/\/+$/, '');
+  delete s.adminHash; D.partners.forEach(p => delete p.codeHash); // passwords live in auth.json now
   D.extras = D.extras.filter(x => x.partner && Number(x.amount));
   D.purchases.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   const blob = new Blob([JSON.stringify(D, null, 2)], { type: 'application/json' });
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'data.json' });
   a.click(); URL.revokeObjectURL(a.href);
-  for (const k in newCodes) delete newCodes[k];
-  $('sAdmin').value = '';
   renderAll();
   $('msg').textContent = 'اتحمل data.json — ارفعه على GitHub مكان الملف القديم (لو المتصفح سماه data (1).json غيّر اسمه الأول).';
 };
 
+// Set a partner's password through the Worker (admin code required).
+let resetFor = null;
+document.addEventListener('click', e => {
+  const id = e.target.dataset && e.target.dataset.setcode;
+  if (!id) return;
+  resetFor = id;
+  const p = D.partners.find(x => x.id === id);
+  $('rsTitle').textContent = 'تعيين باسورد — ' + (p ? p.name : id);
+  $('rsErr').textContent = ''; $('rsOk').textContent = '';
+  $('rsForm').reset();
+  $('rsDialog').showModal();
+});
+$('rsCancel').onclick = () => $('rsDialog').close();
+$('rsForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = $('rsErr'), ok = $('rsOk'); err.textContent = ''; ok.textContent = '';
+  const api = ($('sAuthApi').value || D.settings.authApi || '').trim();
+  if (!api) { err.textContent = 'اكتب رابط خدمة الباسورد في الإعدادات الأول.'; return; }
+  const nu = $('rsNew').value.trim();
+  if (nu.length < 6) { err.textContent = 'الباسورد لازم يكون 6 حروف/أرقام على الأقل.'; return; }
+  const btn = $('rsSave'); btn.disabled = true;
+  try {
+    const j = await callAuthApi(api, 'reset', { adminCode: $('rsAdmin').value, partnerId: resetFor, newCode: nu });
+    AUTH.partners[resetFor] = j.newHash; renderPartners();
+    ok.textContent = 'اتحفظ ✔ — هيشتغل على الموقع خلال دقيقة أو اتنين. ابعته لصاحبه.';
+  } catch (ex) { err.textContent = ex.message; }
+  finally { btn.disabled = false; }
+});
+
 (async () => {
+  try { AUTH = await loadJson('auth.json'); AUTH.partners = AUTH.partners || {}; } catch {}
   try { D = normalize(await loadJson('data.json')); }
-  catch { D = normalize({ settings: { groupName: '', ticker: 'ABBN.SW', stockCurrency: 'CHF', contributionCurrency: 'EGP', showAllPartners: true }, partners: [] }); }
+  catch { D = normalize({ settings: { groupName: '', ticker: 'ABBN.SW', stockCurrency: 'CHF', contributionCurrency: 'EGP', showAllPartners: false }, partners: [] }); }
   renderAll();
 })();
 </script>

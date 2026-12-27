@@ -60,3 +60,8 @@ input, select {
 .tip .row { display: flex; gap: 8px; align-items: center; direction: ltr; }
 .tip i { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
 tr.me td { font-weight: 600; }
+dialog { color: var(--ink); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+.pwform label { display: block; font-size: .85rem; color: var(--ink-2); margin-bottom: 10px; }
+.pwform input { width: 100%; margin-top: 4px; direction: ltr; }
+header.top > div:last-child { flex-wrap: wrap; }
