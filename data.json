@@ -9,7 +9,7 @@
                      "manualPrice":  null,
                      "manualFx":  null,
                      "showAllPartners":  false,
-                     "authApi":  ""
+                     "authApi":  "https://script.google.com/macros/s/AKfycbxF4OEFvzF7PxOcFFt-esKb1IYyg0Ce60krCksCWFCHCDU0PjmIwAhpBSDlacYxHQOX/exec"
                  },
     "partners":  [
                      {
