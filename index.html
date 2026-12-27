@@ -51,7 +51,7 @@
         <div class="tile"><div class="label">قسطك الشهري</div><div class="value" id="cMonthly"></div></div>
         <div class="tile"><div class="label" id="cBalLabel">رصيدك المتجمع</div><div class="value" id="cBal"></div><div class="sub" id="cBalSub"></div></div>
         <div class="tile"><div class="label">المتوقع يتجمع لك آخر السنة</div><div class="value" id="cProj"></div><div class="sub" id="cProjSub"></div></div>
-        <div class="tile"><div class="label">تقدير الشراء بالسعر الحالي</div><div class="value" id="cEst"></div><div class="sub" id="cEstSub"></div></div>
+        <div class="tile"><div class="label">أسهم جديدة متوقعة السنة دي</div><div class="value" id="cEst"></div><div class="sub" id="cEstSub"></div></div>
       </div>
       <div class="muted">التقدير بسعر السهم النهارده، والعدد بيتقرب لفوق لأقرب سهم صحيح؛ الرقم الفعلي بيتحدد يوم الشراء.</div>
     </div>
@@ -220,8 +220,8 @@ function render() {
     $('cBalSub').textContent = me.balance >= 0 ? 'لسه ما اتشتراش بيه أسهم' : '';
     $('cProj').textContent = num(me.projected) + ' ' + cur;
     $('cProjSub').textContent = cycleEnd ? 'لحد ' + monthLabel(cycleEnd) + ' (' + remainingMonths + ' قسط باقي)' : '';
-    $('cEst').textContent = me.estShares ? me.estShares + ' سهم' : '—';
-    $('cEstSub').textContent = me.estShares ? 'هتحتاجي تدفعي حوالي ' + num(me.estTopUp, 0) + ' ' + cur + ' زيادة' : '';
+    $('cEst').textContent = me.estShares ? '+' + me.estShares + ' سهم جديد' : '—';
+    $('cEstSub').textContent = me.estShares ? 'فوق الـ ' + shareTxt(me.shares) + ' اللي معاكي = ' + shareTxt(me.shares + me.estShares) + ' سهم · الفرق حوالي ' + num(me.estTopUp, 0) + ' ' + cur : '';
   }
 
   // Statement with running balance
