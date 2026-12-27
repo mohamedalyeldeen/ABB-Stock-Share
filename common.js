@@ -1,4 +1,12 @@
 // Shared logic: loading data, hashing access codes, computing each partner's position.
+//
+// Model:
+//   months[]    monthly installments  { month:"YYYY-MM", date?, contributions:{pid:amount} }
+//   extras[]    one-off payments      { date, partner, amount, note }  (e.g. the year-end top-up)
+//   purchases[] share purchases       { date, priceStock?, unitCost, shares:{pid:n}, note }
+//               unitCost = cost of one share in the contribution currency; cost_i = n * unitCost
+// For each partner: paid = installments + extras, cost = sum of share costs,
+// balance = paid - cost (> 0 cash waiting to buy shares, < 0 still owed on shares bought).
 'use strict';
 
 const SALT = 'abb-partners:';
@@ -18,11 +26,25 @@ async function loadJson(path) {
 const num = (v, d = 2) => (v == null || isNaN(v)) ? '—'
   : Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 const pct = v => (v == null || isNaN(v)) ? '—' : (v * 100).toFixed(2) + '%';
+const sum = o => Object.values(o || {}).reduce((a, b) => a + (Number(b) || 0), 0);
 
 const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 function monthLabel(ym) {
   const [y, m] = ym.split('-').map(Number);
   return MONTHS_AR[m - 1] + ' ' + y;
+}
+function monthsBetween(a, b) { // whole months from YYYY-MM a to b
+  const [y1, m1] = a.split('-').map(Number), [y2, m2] = b.split('-').map(Number);
+  return (y2 - y1) * 12 + (m2 - m1);
+}
+
+function normalize(data) {
+  data.months = data.months || [];
+  data.extras = data.extras || [];
+  data.purchases = data.purchases || [];
+  data.months.forEach(m => m.contributions = m.contributions || {});
+  data.purchases.forEach(p => p.shares = p.shares || {});
+  return data;
 }
 
 // Current price in stock currency, and FX rate stock→contribution currency.
@@ -36,87 +58,91 @@ function currentQuote(data, price) {
   }
   return {
     stockPrice, fx,
+    local: stockPrice && fx ? stockPrice * fx : null, // one share in contribution currency
     previousClose: price && price.previousClose,
     time: manualPrice ? null : price && price.marketTime,
     manual: !!manualPrice,
   };
 }
 
-// Each month's shares are split in proportion to what each partner paid that month.
-// A month with no shares yet counts as cash (not invested) at its paid value.
 function computePositions(data, quote) {
-  const partners = data.partners.map(p => ({
-    id: p.id, name: p.name, paid: 0, invested: 0, shares: 0, cash: 0, rows: [],
-  }));
+  normalize(data);
+  const s = data.settings;
+  const lastMonth = data.months.length ? data.months[data.months.length - 1] : null;
+  const partners = data.partners.map(p => ({ id: p.id, name: p.name, paid: 0, cost: 0, shares: 0, ledger: [] }));
   const byId = Object.fromEntries(partners.map(p => [p.id, p]));
-  let totalShares = 0, totalPaid = 0, totalCash = 0;
 
-  for (const m of data.months) {
-    const contrib = m.contributions || {};
-    const monthTotal = Object.values(contrib).reduce((a, b) => a + (Number(b) || 0), 0);
-    const bought = Number(m.shares) || 0;
-    totalShares += bought;
-    totalPaid += monthTotal;
-    if (!bought) totalCash += monthTotal;
-    for (const [id, amtRaw] of Object.entries(contrib)) {
-      const amt = Number(amtRaw) || 0;
-      const p = byId[id];
-      if (!p || !amt) continue;
-      const share = monthTotal ? amt / monthTotal : 0;
-      const sh = bought * share;
-      p.paid += amt;
-      if (bought) { p.invested += amt; p.shares += sh; } else { p.cash += amt; }
-      p.rows.push({ month: m.month, date: m.date, amount: amt, share, shares: sh, bought: !!bought, priceCHF: m.price });
-    }
+  for (const m of data.months) for (const [id, v] of Object.entries(m.contributions)) {
+    const p = byId[id], amt = Number(v) || 0;
+    if (!p || !amt) continue;
+    p.paid += amt;
+    p.ledger.push({ date: m.date || m.month + '-01', kind: 'قسط ' + monthLabel(m.month), paid: amt });
+  }
+  for (const e of data.extras) {
+    const p = byId[e.partner], amt = Number(e.amount) || 0;
+    if (!p || !amt) continue;
+    p.paid += amt;
+    p.ledger.push({ date: e.date, kind: e.note || 'دفعة إضافية', paid: amt });
+  }
+  for (const b of data.purchases) for (const [id, n] of Object.entries(b.shares)) {
+    const p = byId[id], sh = Number(n) || 0;
+    if (!p || !sh) continue;
+    const cost = sh * (Number(b.unitCost) || 0);
+    p.shares += sh; p.cost += cost;
+    p.ledger.push({ date: b.date, kind: 'شراء ' + sh + ' سهم' + (b.note ? ' — ' + b.note : ''), cost, shares: sh, unitCost: Number(b.unitCost), priceStock: b.priceStock });
   }
 
-  const last = data.months[data.months.length - 1];
-  const lastTotal = last ? Object.values(last.contributions || {}).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+  const totalShares = partners.reduce((a, p) => a + p.shares, 0);
+  const cycleEnd = s.cycleEnd || null;
+  const remainingMonths = cycleEnd && lastMonth ? Math.max(0, monthsBetween(lastMonth.month, cycleEnd)) : 0;
 
   for (const p of partners) {
+    p.ledger.sort((a, b) => a.date.localeCompare(b.date) || (a.cost ? 1 : -1));
+    p.balance = p.paid - p.cost;
     p.ownership = totalShares ? p.shares / totalShares : 0;
-    p.currentSplit = last && lastTotal ? (Number(last.contributions[p.id]) || 0) / lastTotal : 0;
-    p.avgCost = p.shares ? p.invested / p.shares : null; // contribution currency per share
-    if (quote.stockPrice && quote.fx) {
-      p.value = p.shares * quote.stockPrice * quote.fx + p.cash;
-      p.pnl = p.value - p.paid;
-      p.pnlPct = p.paid ? p.pnl / p.paid : 0;
-    } else { p.value = p.pnl = p.pnlPct = null; }
+    p.avgCost = p.shares ? p.cost / p.shares : null;
+    p.monthly = lastMonth ? Number(lastMonth.contributions[p.id]) || 0 : 0;
+    p.value = quote.local != null ? p.shares * quote.local : null;
+    p.pnl = p.value != null ? p.value - p.cost : null;
+    p.pnlPct = p.cost && p.pnl != null ? p.pnl / p.cost : null;
+    // Year-end estimate: what the money collected by the end of the cycle buys, rounded UP.
+    p.projected = p.balance + p.monthly * remainingMonths;
+    if (quote.local && p.projected > 0) {
+      p.estShares = Math.ceil(p.projected / quote.local - 1e-9);
+      p.estTopUp = p.estShares * quote.local - p.projected;
+    } else { p.estShares = 0; p.estTopUp = 0; }
   }
   const totals = {
-    shares: totalShares, paid: totalPaid, cash: totalCash,
-    value: quote.stockPrice && quote.fx ? totalShares * quote.stockPrice * quote.fx + totalCash : null,
+    shares: totalShares,
+    paid: partners.reduce((a, p) => a + p.paid, 0),
+    cost: partners.reduce((a, p) => a + p.cost, 0),
+    balance: partners.reduce((a, p) => a + p.balance, 0),
+    value: quote.local != null ? totalShares * quote.local : null,
   };
-  if (totals.value != null) { totals.pnl = totals.value - totals.paid; totals.pnlPct = totals.paid ? totals.pnl / totals.paid : 0; }
-  return { partners, totals };
+  totals.pnl = totals.value != null ? totals.value - totals.cost : null;
+  totals.pnlPct = totals.cost && totals.pnl != null ? totals.pnl / totals.cost : null;
+  return { partners, totals, cycleEnd, remainingMonths };
 }
 
-// Daily series of (cumulative paid, market value) for one partner (or the whole group).
+// Daily series of (cost of shares held, market value of shares held) for one partner or the group.
 function valueHistory(data, price, partnerId) {
-  if (!price || !price.history || !price.history.length || !data.months.length) return [];
+  normalize(data);
+  if (!price || !price.history || !price.history.length || !data.purchases.length) return [];
   const fxSame = data.settings.contributionCurrency === data.settings.stockCurrency;
   const fxMap = new Map((price.fxHistory || []).map(([d, r]) => [d, r]));
-  const events = data.months.map(m => {
-    const contrib = m.contributions || {};
-    const total = Object.values(contrib).reduce((a, b) => a + (Number(b) || 0), 0);
-    const amt = partnerId ? Number(contrib[partnerId]) || 0 : total;
-    const share = total ? amt / total : 0;
-    return { date: m.date || (m.month + '-01'), paid: amt, shares: (Number(m.shares) || 0) * share, bought: !!Number(m.shares) };
-  }).sort((a, b) => a.date.localeCompare(b.date));
-  const start = events[0].date;
+  const buys = data.purchases.map(b => {
+    const n = partnerId ? Number(b.shares[partnerId]) || 0 : sum(b.shares);
+    return { date: b.date, shares: n, cost: n * (Number(b.unitCost) || 0) };
+  }).filter(b => b.shares).sort((a, b) => a.date.localeCompare(b.date));
+  if (!buys.length) return [];
   const out = [];
   let lastFx = (price.fx && price.fx.rate) || 1;
   for (const [d, close] of price.history) {
-    if (d < start) { if (fxMap.has(d)) lastFx = fxMap.get(d); continue; }
     if (fxMap.has(d)) lastFx = fxMap.get(d);
-    const fx = fxSame ? 1 : lastFx;
-    let paid = 0, shares = 0, cash = 0;
-    for (const e of events) {
-      if (e.date > d) break;
-      paid += e.paid;
-      if (e.bought) shares += e.shares; else cash += e.paid;
-    }
-    out.push({ date: d, paid, value: shares * close * fx + cash });
+    if (d < buys[0].date) continue;
+    let shares = 0, cost = 0;
+    for (const b of buys) { if (b.date > d) break; shares += b.shares; cost += b.cost; }
+    out.push({ date: d, cost, value: shares * close * (fxSame ? 1 : lastFx) });
   }
   return out;
 }

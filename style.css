@@ -25,7 +25,7 @@ header.top h1 { font-size: 1.35rem; margin: 0; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
 .tile .label { color: var(--ink-2); font-size: .85rem; }
-.tile .value { font-size: 1.45rem; font-weight: 600; direction: ltr; text-align: right; font-variant-numeric: tabular-nums; }
+.tile .value { font-size: 1.3rem; font-weight: 600; unicode-bidi: plaintext; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tile .sub { font-size: .85rem; color: var(--ink-2); unicode-bidi: plaintext; text-align: right; }
 .up { color: var(--up); } .down { color: var(--down); }
 table { width: 100%; border-collapse: collapse; font-size: .92rem; }

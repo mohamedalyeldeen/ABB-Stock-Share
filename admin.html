@@ -9,8 +9,8 @@
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
   .grid2 label { display: block; font-size: .85rem; color: var(--ink-2); }
   .grid2 input, .grid2 select { width: 100%; margin-top: 4px; }
-  td input { width: 110px; padding: 6px 8px; direction: ltr; }
-  td input.wide { width: 150px; direction: rtl; }
+  td input, td select { width: 110px; padding: 6px 8px; direction: ltr; }
+  td input.wide, td select.wide { width: 160px; direction: rtl; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
   .x { padding: 4px 10px; }
   tfoot td { font-weight: 600; }
@@ -20,7 +20,7 @@
 <div class="wrap">
   <header class="top">
     <div><h1>إدارة بيانات المحفظة</h1>
-      <div class="muted">عدّل البيانات هنا، اضغط "تحميل data.json" وارفع الملف مكان القديم على GitHub.</div></div>
+      <div class="muted">عدّل هنا، اضغط "تحميل data.json"، وارفع الملف مكان القديم على GitHub.</div></div>
     <div style="display:flex;gap:8px">
       <label class="btn">فتح ملف data.json<input type="file" id="fileIn" accept=".json" hidden></label>
       <button class="primary" id="saveBtn">تحميل data.json</button>
@@ -31,13 +31,15 @@
     <h2>الإعدادات</h2>
     <div class="grid2">
       <label>اسم المجموعة<input id="sGroup"></label>
+      <label>اسم السنة الحالية<input id="sCycleName" placeholder="ديسمبر 2026 – نوفمبر 2027"></label>
+      <label>آخر قسط في السنة الحالية<input id="sCycleEnd" type="month"></label>
       <label>رمز السهم (Yahoo)<input id="sTicker" dir="ltr"></label>
       <label>عملة السهم<input id="sStockCur" dir="ltr"></label>
       <label>عملة الأقساط<input id="sCur" dir="ltr"></label>
       <label>سعر يدوي للسهم (اختياري — يلغي السعر التلقائي)<input id="sManual" type="number" step="any" dir="ltr"></label>
       <label>سعر صرف يدوي (اختياري)<input id="sManualFx" type="number" step="any" dir="ltr"></label>
       <label>كل مشترك يشوف جدول الباقيين؟<select id="sShowAll"><option value="true">أيوه</option><option value="false">لأ، كل واحد يشوف نفسه بس</option></select></label>
-      <label>كود المدير الجديد (اتركه فاضي لو مش هتغيره)<input id="sAdmin" type="text" dir="ltr" autocomplete="off"></label>
+      <label>كود المدير الجديد (سيبه فاضي لو مش هتغيره)<input id="sAdmin" type="text" dir="ltr" autocomplete="off"></label>
     </div>
   </div>
 
@@ -48,18 +50,34 @@
       <tbody id="pRows"></tbody>
     </table></div>
     <div class="actions"><button id="addP">+ مشترك جديد</button></div>
-    <div class="muted" style="margin-top:8px">الكود بيتحفظ مشفّر (hash) — لو حد نسي الكود اكتب له كود جديد.</div>
+    <div class="muted" style="margin-top:8px">الكود بيتحفظ مشفّر — لو حد نسي الكود اكتب له كود جديد. مشترك انسحب وعنده أسهم: سيبه في القايمة وامسح أقساطه الجديدة بس.</div>
   </div>
 
   <div class="card">
-    <h2>الأقساط الشهرية والشراء</h2>
-    <div class="muted" style="margin-bottom:8px">لكل شهر: المبلغ اللي دفعه كل مشترك، وعدد الأسهم اللي اتشترت بفلوس الشهر ده. الأسهم بتتقسم على المشتركين بنسبة اللي دفعه كل واحد في نفس الشهر. لو لسه ما اتشتراش، سيب "الأسهم" فاضية.</div>
+    <h2>الأقساط الشهرية</h2>
     <div class="scroll"><table>
-      <thead id="mHead"></thead>
-      <tbody id="mRows"></tbody>
-      <tfoot id="mFoot"></tfoot>
+      <thead id="mHead"></thead><tbody id="mRows"></tbody><tfoot id="mFoot"></tfoot>
     </table></div>
     <div class="actions"><button id="addM">+ شهر جديد (بنفس مبالغ آخر شهر)</button></div>
+  </div>
+
+  <div class="card">
+    <h2>دفعات إضافية</h2>
+    <div class="muted" style="margin-bottom:8px">زي الفرق اللي بيتدفع آخر السنة عشان نكمّل لأقرب سهم صحيح.</div>
+    <div class="scroll"><table>
+      <thead><tr><th>التاريخ</th><th>المشترك</th><th>المبلغ</th><th>البيان</th><th></th></tr></thead>
+      <tbody id="eRows"></tbody>
+    </table></div>
+    <div class="actions"><button id="addE">+ دفعة</button><button id="addEAll">+ دفعة لكل المشتركين</button></div>
+  </div>
+
+  <div class="card">
+    <h2>عمليات شراء الأسهم</h2>
+    <div class="muted" style="margin-bottom:8px">لكل عملية شراء: التاريخ، تكلفة السهم الواحد بالجنيه (التكلفة الفعلية شاملة المصاريف)، وعدد الأسهم لكل مشترك.</div>
+    <div class="scroll"><table>
+      <thead id="bHead"></thead><tbody id="bRows"></tbody>
+    </table></div>
+    <div class="actions"><button id="addB">+ عملية شراء</button></div>
   </div>
   <div id="msg" class="muted"></div>
 </div>
@@ -69,20 +87,23 @@
 'use strict';
 let D;
 const $ = id => document.getElementById(id);
-const newCodes = {}; // partnerId -> plain code typed this session
-
+const newCodes = {};
 function esc(t) { return String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+const today = () => new Date().toISOString().slice(0, 10);
+const partnerOptions = sel => D.partners.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
 
 function renderAll() {
   const s = D.settings;
   $('sGroup').value = s.groupName || '';
+  $('sCycleName').value = s.cycleName || '';
+  $('sCycleEnd').value = s.cycleEnd || '';
   $('sTicker').value = s.ticker || '';
   $('sStockCur').value = s.stockCurrency || '';
   $('sCur').value = s.contributionCurrency || '';
   $('sManual').value = s.manualPrice || '';
   $('sManualFx').value = s.manualFx || '';
   $('sShowAll').value = String(s.showAllPartners !== false);
-  renderPartners(); renderMonths();
+  renderPartners(); renderMonths(); renderExtras(); renderBuys();
 }
 
 function renderPartners() {
@@ -96,68 +117,87 @@ function renderPartners() {
 
 function renderMonths() {
   const ps = D.partners;
-  $('mHead').innerHTML = `<tr><th>الشهر</th><th>تاريخ الشراء</th><th>الأسهم المشتراة</th><th>سعر السهم (${esc(D.settings.stockCurrency)})</th>${ps.map(p => `<th>${esc(p.name)}</th>`).join('')}<th>الإجمالي</th><th></th></tr>`;
-  $('mRows').innerHTML = D.months.map((m, i) => {
-    const tot = ps.reduce((a, p) => a + (Number(m.contributions[p.id]) || 0), 0);
-    return `<tr>
+  $('mHead').innerHTML = `<tr><th>الشهر</th><th>تاريخ الدفع</th>${ps.map(p => `<th>${esc(p.name)}</th>`).join('')}<th>الإجمالي</th><th></th></tr>`;
+  $('mRows').innerHTML = D.months.map((m, i) => `<tr>
       <td><input type="month" value="${m.month}" data-m="${i}" data-f="month" style="width:150px"></td>
       <td><input type="date" value="${m.date || ''}" data-m="${i}" data-f="date" style="width:150px"></td>
-      <td><input type="number" step="any" value="${m.shares ?? ''}" data-m="${i}" data-f="shares"></td>
-      <td><input type="number" step="any" value="${m.price ?? ''}" data-m="${i}" data-f="price"></td>
       ${ps.map(p => `<td><input type="number" step="any" value="${m.contributions[p.id] ?? ''}" data-m="${i}" data-p="${esc(p.id)}"></td>`).join('')}
-      <td class="n" data-tot="${i}">${num(tot)}</td>
-      <td><button class="x" data-delm="${i}">حذف</button></td></tr>`;
-  }).join('');
+      <td class="n" data-tot="${i}"></td>
+      <td><button class="x" data-delm="${i}">حذف</button></td></tr>`).join('');
   renderFoot();
 }
-
 function renderFoot() {
   const ps = D.partners;
-  D.months.forEach((m, i) => {
-    const c = document.querySelector(`[data-tot="${i}"]`);
-    if (c) c.textContent = num(ps.reduce((a, p) => a + (Number(m.contributions[p.id]) || 0), 0));
-  });
+  D.months.forEach((m, i) => { const c = document.querySelector(`[data-tot="${i}"]`); if (c) c.textContent = num(sum(m.contributions)); });
   const sums = ps.map(p => D.months.reduce((a, m) => a + (Number(m.contributions[p.id]) || 0), 0));
-  const shares = D.months.reduce((a, m) => a + (Number(m.shares) || 0), 0);
-  $('mFoot').innerHTML = `<tr><td>الإجمالي</td><td></td><td class="n">${num(shares, 4)}</td><td></td>${sums.map(v => `<td class="n">${num(v)}</td>`).join('')}<td class="n">${num(sums.reduce((a, b) => a + b, 0))}</td><td></td></tr>`;
+  $('mFoot').innerHTML = `<tr><td>الإجمالي</td><td></td>${sums.map(v => `<td class="n">${num(v)}</td>`).join('')}<td class="n">${num(sums.reduce((a, b) => a + b, 0))}</td><td></td></tr>`;
 }
 
+function renderExtras() {
+  $('eRows').innerHTML = D.extras.map((e, i) => `<tr>
+    <td><input type="date" value="${e.date || ''}" data-e="${i}" data-f="date" style="width:150px"></td>
+    <td><select class="wide" data-e="${i}" data-f="partner">${partnerOptions(e.partner)}</select></td>
+    <td><input type="number" step="any" value="${e.amount ?? ''}" data-e="${i}" data-f="amount"></td>
+    <td><input class="wide" value="${esc(e.note)}" data-e="${i}" data-f="note" style="width:240px"></td>
+    <td><button class="x" data-dele="${i}">حذف</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">مفيش دفعات</td></tr>';
+}
+
+function renderBuys() {
+  const ps = D.partners;
+  $('bHead').innerHTML = `<tr><th>التاريخ</th><th>تكلفة السهم (${esc(D.settings.contributionCurrency)})</th><th>سعر السهم (${esc(D.settings.stockCurrency)}) اختياري</th>${ps.map(p => `<th>${esc(p.name)}</th>`).join('')}<th>البيان</th><th></th></tr>`;
+  $('bRows').innerHTML = D.purchases.map((b, i) => `<tr>
+    <td><input type="date" value="${b.date || ''}" data-b="${i}" data-f="date" style="width:150px"></td>
+    <td><input type="number" step="any" value="${b.unitCost ?? ''}" data-b="${i}" data-f="unitCost"></td>
+    <td><input type="number" step="any" value="${b.priceStock ?? ''}" data-b="${i}" data-f="priceStock"></td>
+    ${ps.map(p => `<td><input type="number" step="1" min="0" value="${b.shares[p.id] ?? ''}" data-b="${i}" data-p="${esc(p.id)}" style="width:80px"></td>`).join('')}
+    <td><input class="wide" value="${esc(b.note)}" data-b="${i}" data-f="note"></td>
+    <td><button class="x" data-delb="${i}">حذف</button></td></tr>`).join('') || `<tr><td colspan="${ps.length + 5}" class="muted">مفيش عمليات شراء</td></tr>`;
+}
+
+const numOrNull = v => v === '' ? null : Number(v);
 document.addEventListener('change', e => {
-  const t = e.target;
-  if (t.dataset.f && t.dataset.i != null) {
+  const t = e.target, f = t.dataset.f;
+  if (t.dataset.i != null) {
     const p = D.partners[+t.dataset.i];
-    if (t.dataset.f === 'code') { if (t.value.trim()) newCodes[p.id] = t.value.trim(); else delete newCodes[p.id]; renderPartners(); }
-    else if (t.dataset.f === 'id') {
+    if (f === 'code') { if (t.value.trim()) newCodes[p.id] = t.value.trim(); else delete newCodes[p.id]; renderPartners(); }
+    else if (f === 'id') {
       const old = p.id, nu = t.value.trim();
       if (!nu || D.partners.some(x => x !== p && x.id === nu)) { alert('المعرّف لازم يكون مميز'); t.value = old; return; }
       p.id = nu;
       for (const m of D.months) if (old in m.contributions) { m.contributions[nu] = m.contributions[old]; delete m.contributions[old]; }
+      for (const b of D.purchases) if (old in b.shares) { b.shares[nu] = b.shares[old]; delete b.shares[old]; }
+      for (const x of D.extras) if (x.partner === old) x.partner = nu;
       if (newCodes[old]) { newCodes[nu] = newCodes[old]; delete newCodes[old]; }
       renderAll();
-    } else { p[t.dataset.f] = t.value; renderMonths(); }
+    } else { p[f] = t.value; renderMonths(); renderExtras(); renderBuys(); }
   } else if (t.dataset.m != null) {
     const m = D.months[+t.dataset.m];
-    if (t.dataset.p) { if (t.value === '') delete m.contributions[t.dataset.p]; else m.contributions[t.dataset.p] = Number(t.value); }
-    else if (t.dataset.f === 'shares' || t.dataset.f === 'price') m[t.dataset.f] = t.value === '' ? null : Number(t.value);
-    else m[t.dataset.f] = t.value;
-    if (t.dataset.f === 'month') { D.months.sort((a, b) => a.month.localeCompare(b.month)); renderMonths(); }
-    else renderFoot();
+    if (t.dataset.p) { if (t.value === '') delete m.contributions[t.dataset.p]; else m.contributions[t.dataset.p] = Number(t.value); renderFoot(); }
+    else { m[f] = t.value; if (f === 'month') { D.months.sort((a, b) => a.month.localeCompare(b.month)); renderMonths(); } }
+  } else if (t.dataset.e != null) {
+    const x = D.extras[+t.dataset.e];
+    x[f] = f === 'amount' ? numOrNull(t.value) : t.value;
+  } else if (t.dataset.b != null) {
+    const b = D.purchases[+t.dataset.b];
+    if (t.dataset.p) { if (t.value === '' || +t.value === 0) delete b.shares[t.dataset.p]; else b.shares[t.dataset.p] = Number(t.value); }
+    else b[f] = (f === 'unitCost' || f === 'priceStock') ? numOrNull(t.value) : t.value;
   }
 });
 
 document.addEventListener('click', e => {
-  const t = e.target;
-  if (t.dataset.del != null) {
-    const p = D.partners[+t.dataset.del];
-    if (!confirm('حذف ' + p.name + '؟ هتتمسح مبالغه من كل الشهور.')) return;
-    D.partners.splice(+t.dataset.del, 1);
-    for (const m of D.months) delete m.contributions[p.id];
+  const t = e.target, d = t.dataset;
+  if (d.del != null) {
+    const p = D.partners[+d.del];
+    if (!confirm('حذف ' + p.name + '؟ هتتمسح كل أقساطه ودفعاته وأسهمه.')) return;
+    D.partners.splice(+d.del, 1);
+    D.months.forEach(m => delete m.contributions[p.id]);
+    D.purchases.forEach(b => delete b.shares[p.id]);
+    D.extras = D.extras.filter(x => x.partner !== p.id);
     renderAll();
   }
-  if (t.dataset.delm != null) {
-    if (!confirm('حذف الشهر ده؟')) return;
-    D.months.splice(+t.dataset.delm, 1); renderMonths();
-  }
+  if (d.delm != null && confirm('حذف الشهر ده؟')) { D.months.splice(+d.delm, 1); renderMonths(); }
+  if (d.dele != null && confirm('حذف الدفعة دي؟')) { D.extras.splice(+d.dele, 1); renderExtras(); }
+  if (d.delb != null && confirm('حذف عملية الشراء دي؟')) { D.purchases.splice(+d.delb, 1); renderBuys(); }
 });
 
 $('addP').onclick = () => {
@@ -167,21 +207,33 @@ $('addP').onclick = () => {
 };
 $('addM').onclick = () => {
   const last = D.months[D.months.length - 1];
-  let month = new Date().toISOString().slice(0, 7);
+  let month = today().slice(0, 7);
   if (last) { const [y, m] = last.month.split('-').map(Number); month = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; }
-  D.months.push({ month, date: '', shares: null, price: null, contributions: last ? { ...last.contributions } : {} });
+  D.months.push({ month, date: month + '-01', contributions: last ? { ...last.contributions } : {} });
   renderMonths();
 };
+$('addE').onclick = () => { D.extras.push({ date: today(), partner: D.partners[0] && D.partners[0].id, amount: null, note: 'فرق تكملة الأسهم' }); renderExtras(); };
+$('addEAll').onclick = () => {
+  const amt = Number(prompt('المبلغ لكل مشترك:')); if (!amt) return;
+  const note = prompt('البيان:', 'فرق تكملة الأسهم') || '';
+  const last = D.months[D.months.length - 1];
+  const who = D.partners.filter(p => !last || Number(last.contributions[p.id]));
+  who.forEach(p => D.extras.push({ date: today(), partner: p.id, amount: amt, note }));
+  renderExtras();
+};
+$('addB').onclick = () => { D.purchases.push({ date: today(), unitCost: null, priceStock: null, shares: {}, note: '' }); renderBuys(); };
 
 $('fileIn').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { D = JSON.parse(await f.text()); renderAll(); $('msg').textContent = 'تم فتح ' + f.name; }
+  try { D = normalize(JSON.parse(await f.text())); renderAll(); $('msg').textContent = 'تم فتح ' + f.name; }
   catch { alert('الملف ده مش JSON صحيح'); }
 };
 
 $('saveBtn').onclick = async () => {
   const s = D.settings;
   s.groupName = $('sGroup').value.trim();
+  s.cycleName = $('sCycleName').value.trim();
+  s.cycleEnd = $('sCycleEnd').value || null;
   s.ticker = $('sTicker').value.trim();
   s.stockCurrency = $('sStockCur').value.trim().toUpperCase();
   s.contributionCurrency = $('sCur').value.trim().toUpperCase();
@@ -194,19 +246,20 @@ $('saveBtn').onclick = async () => {
   for (const p of D.partners) if (newCodes[p.id]) p.codeHash = await hashCode(newCodes[p.id]);
   const missing = D.partners.filter(p => !p.codeHash).map(p => p.name);
   if (missing.length && !confirm('المشتركين دول ملهمش كود دخول: ' + missing.join('، ') + '\nتكمل؟')) return;
+  D.extras = D.extras.filter(x => x.partner && Number(x.amount));
+  D.purchases.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   const blob = new Blob([JSON.stringify(D, null, 2)], { type: 'application/json' });
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'data.json' });
   a.click(); URL.revokeObjectURL(a.href);
   for (const k in newCodes) delete newCodes[k];
   $('sAdmin').value = '';
-  renderPartners();
-  $('msg').textContent = 'اتحمل data.json — ارفعه على GitHub مكان الملف القديم.';
+  renderAll();
+  $('msg').textContent = 'اتحمل data.json — ارفعه على GitHub مكان الملف القديم (لو المتصفح سماه data (1).json غيّر اسمه الأول).';
 };
 
 (async () => {
-  try { D = await loadJson('data.json'); }
-  catch { D = { settings: { groupName: '', ticker: 'ABBN.SW', stockCurrency: 'CHF', contributionCurrency: 'EGP', showAllPartners: true }, partners: [], months: [] }; }
-  D.months.forEach(m => m.contributions = m.contributions || {});
+  try { D = normalize(await loadJson('data.json')); }
+  catch { D = normalize({ settings: { groupName: '', ticker: 'ABBN.SW', stockCurrency: 'CHF', contributionCurrency: 'EGP', showAllPartners: true }, partners: [] }); }
   renderAll();
 })();
 </script>

@@ -36,32 +36,44 @@
     </header>
 
     <div class="tiles">
-      <div class="tile"><div class="label">إجمالي اللي دفعته</div><div class="value" id="tPaid"></div><div class="sub" id="tPaidSub"></div></div>
       <div class="tile"><div class="label">عدد أسهمك</div><div class="value" id="tShares"></div><div class="sub" id="tOwn"></div></div>
-      <div class="tile"><div class="label">قيمة حصتك دلوقتي</div><div class="value" id="tValue"></div><div class="sub" id="tCash"></div></div>
+      <div class="tile"><div class="label">قيمة أسهمك دلوقتي</div><div class="value" id="tValue"></div><div class="sub" id="tValueSub"></div></div>
       <div class="tile"><div class="label">الربح / الخسارة</div><div class="value" id="tPnl"></div><div class="sub" id="tPnlPct"></div></div>
-      <div class="tile"><div class="label">متوسط تكلفة السهم عليك</div><div class="value" id="tAvg"></div><div class="sub" id="tAvgSub"></div></div>
+      <div class="tile"><div class="label">تكلفة السهم عليك</div><div class="value" id="tAvg"></div><div class="sub" id="tAvgSub"></div></div>
+      <div class="tile"><div class="label">إجمالي اللي دفعته</div><div class="value" id="tPaid"></div><div class="sub" id="tPaidSub"></div></div>
+    </div>
+
+    <div class="card" id="cycleCard">
+      <h2 id="cycleTitle"></h2>
+      <div class="tiles" style="margin-bottom:8px">
+        <div class="tile"><div class="label">قسطك الشهري</div><div class="value" id="cMonthly"></div></div>
+        <div class="tile"><div class="label" id="cBalLabel">رصيدك المتجمع</div><div class="value" id="cBal"></div><div class="sub" id="cBalSub"></div></div>
+        <div class="tile"><div class="label">المتوقع يتجمع لك آخر السنة</div><div class="value" id="cProj"></div><div class="sub" id="cProjSub"></div></div>
+        <div class="tile"><div class="label">تقدير الشراء بالسعر الحالي</div><div class="value" id="cEst"></div><div class="sub" id="cEstSub"></div></div>
+      </div>
+      <div class="muted">التقدير بسعر السهم النهارده، والعدد بيتقرب لفوق لأقرب سهم صحيح؛ الرقم الفعلي بيتحدد يوم الشراء.</div>
     </div>
 
     <div class="card">
-      <h2>قيمة حصتك مقابل اللي دفعته</h2>
-      <div class="legend"><span><i style="background:var(--s1)"></i>القيمة السوقية</span><span><i style="background:var(--s2)"></i>إجمالي المدفوع</span></div>
+      <h2>قيمة أسهمك مقابل تكلفتها</h2>
+      <div class="legend"><span><i style="background:var(--s1)"></i>القيمة السوقية</span><span><i style="background:var(--s2)"></i>التكلفة</span></div>
       <div class="chart" id="chart"></div>
       <div class="muted" id="chartNote"></div>
     </div>
 
     <div class="card">
-      <h2>أقساطك شهر بشهر</h2>
+      <h2>كشف حسابك</h2>
       <div class="scroll"><table>
-        <thead><tr><th>الشهر</th><th>المبلغ</th><th>نسبتك في الشهر</th><th>الأسهم المشتراة لك</th><th>سعر الشراء</th><th>الحالة</th></tr></thead>
+        <thead><tr><th>التاريخ</th><th>البيان</th><th>مدفوع</th><th>تكلفة أسهم</th><th>الرصيد</th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
+      <div class="muted" style="margin-top:6px">الرصيد بالسالب = باقي عليك من تمن الأسهم، وبالموجب = فلوس متجمعة لسه ما اتشتراش بيها.</div>
     </div>
 
     <div class="card" id="groupCard">
       <h2>كل المشتركين</h2>
       <div class="scroll"><table>
-        <thead><tr><th>المشترك</th><th>المدفوع</th><th>الأسهم</th><th>نسبة الملكية</th><th>نسبة القسط الحالي</th><th>القيمة الحالية</th><th>الربح/الخسارة</th></tr></thead>
+        <thead><tr><th>المشترك</th><th>الأسهم</th><th>نسبة الملكية</th><th>تكلفة الأسهم</th><th>القيمة الحالية</th><th>الربح/الخسارة</th><th>القسط الشهري</th><th>الرصيد</th></tr></thead>
         <tbody id="groupRows"></tbody>
       </table></div>
     </div>
@@ -98,7 +110,7 @@ function loginWithHash(h, remember) {
 function render() {
   const s = DATA.settings, cur = s.contributionCurrency, sc = s.stockCurrency;
   const q = currentQuote(DATA, PRICE);
-  const { partners, totals } = computePositions(DATA, q);
+  const { partners, totals, cycleEnd, remainingMonths } = computePositions(DATA, q);
   const me = partners.find(p => p.id === ME);
   $('loginView').classList.add('hidden');
   $('dashView').classList.remove('hidden');
@@ -113,40 +125,63 @@ function render() {
   ql += q.manual ? ' · سعر يدوي' : (q.time ? ' · آخر تحديث ' + new Date(q.time).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '');
   $('quoteLine').textContent = ql;
 
-  $('tPaid').textContent = num(me.paid) + ' ' + cur;
-  $('tPaidSub').textContent = me.rows.length + ' قسط';
-  $('tShares').textContent = num(me.shares, 4);
-  $('tOwn').textContent = 'ملكيتك ' + pct(me.ownership) + ' من ' + num(totals.shares, 4) + ' سهم';
-  $('tValue').textContent = num(me.value) + ' ' + cur;
-  $('tCash').textContent = me.cash ? 'منها ' + num(me.cash) + ' ' + cur + ' لسه ما اتشتراش بيها' : (cur !== sc && q.stockPrice ? '= ' + num(me.shares * q.stockPrice) + ' ' + sc : '');
-  const pnlEl = $('tPnl');
-  pnlEl.textContent = (me.pnl >= 0 ? '+' : '') + num(me.pnl) + ' ' + cur;
-  pnlEl.className = 'value ' + (me.pnl >= 0 ? 'up' : 'down');
-  $('tPnlPct').textContent = (me.pnlPct >= 0 ? '▲ ' : '▼ ') + pct(Math.abs(me.pnlPct));
-  $('tAvg').textContent = num(me.avgCost) + ' ' + cur;
-  $('tAvgSub').textContent = q.stockPrice ? 'السعر الحالي ' + num(q.stockPrice * q.fx) + ' ' + cur : '';
+  const signed = v => (v >= 0 ? '+' : '') + num(v);
+  const shareTxt = n => Number.isInteger(n) ? String(n) : num(n, 4);
 
-  $('rows').innerHTML = me.rows.map(r => `<tr>
-    <td>${monthLabel(r.month)}</td>
-    <td class="n">${num(r.amount)} ${cur}</td>
-    <td class="n">${pct(r.share)}</td>
-    <td class="n">${r.bought ? num(r.shares, 4) : '—'}</td>
-    <td class="n">${r.priceCHF ? num(r.priceCHF) + ' ' + sc : '—'}</td>
-    <td>${r.bought ? '<span class="badge">تم الشراء</span>' : '<span class="badge">في انتظار الشراء</span>'}</td>
-  </tr>`).join('') || '<tr><td colspan="6" class="muted">مفيش أقساط مسجلة</td></tr>';
+  $('tShares').textContent = shareTxt(me.shares);
+  $('tOwn').textContent = 'ملكيتك ' + pct(me.ownership) + ' من ' + shareTxt(totals.shares) + ' سهم';
+  $('tValue').textContent = num(me.value) + ' ' + cur;
+  $('tValueSub').textContent = cur !== sc && q.stockPrice ? '= ' + num(me.shares * q.stockPrice) + ' ' + sc : '';
+  const pnlEl = $('tPnl');
+  pnlEl.textContent = signed(me.pnl) + ' ' + cur;
+  pnlEl.className = 'value ' + (me.pnl >= 0 ? 'up' : 'down');
+  $('tPnlPct').textContent = me.pnlPct == null ? '' : (me.pnlPct >= 0 ? '▲ ' : '▼ ') + pct(Math.abs(me.pnlPct)) + ' على التكلفة';
+  $('tAvg').textContent = num(me.avgCost) + ' ' + cur;
+  $('tAvgSub').textContent = q.local ? 'السهم النهارده ' + num(q.local) + ' ' + cur : '';
+  $('tPaid').textContent = num(me.paid) + ' ' + cur;
+  $('tPaidSub').textContent = 'تكلفة أسهمك ' + num(me.cost) + ' ' + cur;
+
+  // Current yearly cycle
+  const active = me.monthly > 0 || me.balance > 0;
+  $('cycleCard').classList.toggle('hidden', !active);
+  if (active) {
+    $('cycleTitle').textContent = s.cycleName ? 'السنة الحالية — ' + s.cycleName : 'السنة الحالية';
+    $('cMonthly').textContent = num(me.monthly, 0) + ' ' + cur;
+    $('cBalLabel').textContent = me.balance >= 0 ? 'رصيدك المتجمع لحد دلوقتي' : 'باقي عليك من تمن الأسهم';
+    $('cBal').textContent = num(Math.abs(me.balance)) + ' ' + cur;
+    $('cBalSub').textContent = me.balance >= 0 ? 'لسه ما اتشتراش بيه أسهم' : '';
+    $('cProj').textContent = num(me.projected) + ' ' + cur;
+    $('cProjSub').textContent = cycleEnd ? 'لحد ' + monthLabel(cycleEnd) + ' (' + remainingMonths + ' قسط باقي)' : '';
+    $('cEst').textContent = me.estShares ? me.estShares + ' سهم' : '—';
+    $('cEstSub').textContent = me.estShares ? 'هتحتاجي تدفعي حوالي ' + num(me.estTopUp, 0) + ' ' + cur + ' زيادة' : '';
+  }
+
+  // Statement with running balance
+  let bal = 0;
+  $('rows').innerHTML = me.ledger.map(r => {
+    bal += (r.paid || 0) - (r.cost || 0);
+    return `<tr>
+      <td class="n">${r.date}</td>
+      <td>${esc(r.kind)}${r.unitCost ? ` <span class="muted">(${num(r.unitCost)} ${cur}/سهم)</span>` : ''}</td>
+      <td class="n">${r.paid ? num(r.paid) : ''}</td>
+      <td class="n">${r.cost ? num(r.cost) : ''}</td>
+      <td class="n ${bal < -0.005 ? 'down' : ''}">${num(bal)}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" class="muted">مفيش حركات مسجلة</td></tr>';
 
   const showGroup = IS_ADMIN || s.showAllPartners !== false;
   $('groupCard').classList.toggle('hidden', !showGroup);
   if (showGroup) {
     $('groupRows').innerHTML = partners.map(p => `<tr class="${p.id === ME ? 'me' : ''}">
       <td>${esc(p.name)}</td>
-      <td class="n">${num(p.paid)}</td>
-      <td class="n">${num(p.shares, 4)}</td>
+      <td class="n">${shareTxt(p.shares)}</td>
       <td class="n">${pct(p.ownership)}</td>
-      <td class="n">${pct(p.currentSplit)}</td>
+      <td class="n">${num(p.cost)}</td>
       <td class="n">${num(p.value)}</td>
-      <td class="n ${p.pnl >= 0 ? 'up' : 'down'}">${(p.pnl >= 0 ? '+' : '') + num(p.pnl)}</td>
-    </tr>`).join('') + `<tr style="font-weight:600"><td>الإجمالي</td><td class="n">${num(totals.paid)}</td><td class="n">${num(totals.shares, 4)}</td><td class="n">100%</td><td></td><td class="n">${num(totals.value)}</td><td class="n ${totals.pnl >= 0 ? 'up' : 'down'}">${(totals.pnl >= 0 ? '+' : '') + num(totals.pnl)}</td></tr>`;
+      <td class="n ${p.pnl >= 0 ? 'up' : 'down'}">${signed(p.pnl)}</td>
+      <td class="n">${p.monthly ? num(p.monthly, 0) : '—'}</td>
+      <td class="n ${p.balance < -0.005 ? 'down' : ''}">${num(p.balance)}</td>
+    </tr>`).join('') + `<tr style="font-weight:600"><td>الإجمالي</td><td class="n">${shareTxt(totals.shares)}</td><td class="n">100%</td><td class="n">${num(totals.cost)}</td><td class="n">${num(totals.value)}</td><td class="n ${totals.pnl >= 0 ? 'up' : 'down'}">${signed(totals.pnl)}</td><td class="n">${num(partners.reduce((a, p) => a + p.monthly, 0), 0)}</td><td class="n">${num(totals.balance)}</td></tr>`;
   }
 
   const pick = $('partnerPick');
@@ -167,7 +202,7 @@ function drawChart(series, cur) {
   if (series.length < 2) { $('chartNote').textContent = 'لسه مفيش تاريخ أسعار كفاية للرسم.'; return; }
   const W = 900, H = 300, m = { l: 70, r: 16, t: 12, b: 28 };
   const xs = i => m.l + (i / (series.length - 1)) * (W - m.l - m.r);
-  const maxV = Math.max(...series.map(p => Math.max(p.paid, p.value))) * 1.08;
+  const maxV = Math.max(...series.map(p => Math.max(p.cost, p.value))) * 1.08;
   const ys = v => H - m.b - (v / maxV) * (H - m.t - m.b);
   const ticks = niceTicks(maxV, 4);
   const line = key => series.map((p, i) => (i ? 'L' : 'M') + xs(i).toFixed(1) + ',' + ys(p[key]).toFixed(1)).join('');
@@ -178,7 +213,7 @@ function drawChart(series, cur) {
   let lastM = '';
   series.forEach((p, i) => { const mm = p.date.slice(0, 7); if (mm !== lastM) { lastM = mm; xt.push(i); } });
   const step = Math.ceil(xt.length / 8);
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="رسم القيمة السوقية مقابل المدفوع" style="direction:ltr">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="رسم القيمة السوقية مقابل التكلفة" style="direction:ltr">`;
   for (const t of ticks) {
     svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${ys(t)}" y2="${ys(t)}" stroke="${c('--grid')}" stroke-width="1"/>`;
     svg += `<text x="${m.l - 8}" y="${ys(t) + 4}" text-anchor="end" font-size="11" fill="${c('--ink-2')}">${shortNum(t)}</text>`;
@@ -189,7 +224,7 @@ function drawChart(series, cur) {
     const [y, mo] = series[i].date.split('-');
     svg += `<text x="${xs(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="${c('--ink-2')}">${mo}/${y.slice(2)}</text>`;
   });
-  svg += `<path d="${line('paid')}" fill="none" stroke="${c('--s2')}" stroke-width="2" stroke-linejoin="round"/>`;
+  svg += `<path d="${line('cost')}" fill="none" stroke="${c('--s2')}" stroke-width="2" stroke-linejoin="round"/>`;
   svg += `<path d="${line('value')}" fill="none" stroke="${c('--s1')}" stroke-width="2" stroke-linejoin="round"/>`;
   svg += `<line id="xh" y1="${m.t}" y2="${H - m.b}" stroke="${c('--axis')}" stroke-width="1" visibility="hidden"/>`;
   svg += `<circle id="d1" r="4.5" fill="${c('--s1')}" stroke="${c('--surface')}" stroke-width="2" visibility="hidden"/>`;
@@ -202,14 +237,14 @@ function drawChart(series, cur) {
     const x = (ev.clientX - r.left) * (W / r.width);
     const i = Math.max(0, Math.min(series.length - 1, Math.round((x - m.l) / (W - m.l - m.r) * (series.length - 1))));
     const p = series[i], X = xs(i);
-    for (const [id, y] of [['xh', null], ['d1', ys(p.value)], ['d2', ys(p.paid)]]) {
+    for (const [id, y] of [['xh', null], ['d1', ys(p.value)], ['d2', ys(p.cost)]]) {
       const el = svgEl.getElementById(id); el.setAttribute('visibility', 'visible');
       if (id === 'xh') { el.setAttribute('x1', X); el.setAttribute('x2', X); } else { el.setAttribute('cx', X); el.setAttribute('cy', y); }
     }
-    const diff = p.value - p.paid;
+    const diff = p.value - p.cost;
     tip.innerHTML = `<div style="margin-bottom:4px;direction:ltr;text-align:right">${p.date}</div>
       <div class="row"><i style="background:var(--s1)"></i>${num(p.value)} ${cur} <span class="muted">القيمة</span></div>
-      <div class="row"><i style="background:var(--s2)"></i>${num(p.paid)} ${cur} <span class="muted">المدفوع</span></div>
+      <div class="row"><i style="background:var(--s2)"></i>${num(p.cost)} ${cur} <span class="muted">التكلفة</span></div>
       <div class="row ${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : ''}${num(diff)} ${cur}</div>`;
     tip.classList.remove('hidden');
     const px = X / W * r.width;
