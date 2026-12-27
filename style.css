@@ -65,3 +65,6 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .pwform label { display: block; font-size: .85rem; color: var(--ink-2); margin-bottom: 10px; }
 .pwform input { width: 100%; margin-top: 4px; direction: ltr; }
 header.top > div:last-child { flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.logo { height: 30px; width: auto; display: block; background: #fff; border-radius: 6px; padding: 3px 5px; }
+.logo-lg { height: 54px; margin: 0 auto 14px; padding: 6px 10px; }
